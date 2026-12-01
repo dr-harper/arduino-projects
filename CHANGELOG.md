@@ -1,5 +1,29 @@
 # Changelog
 
+## 2026-11-15 — Wobble v1.0.0
+
+### Features
+
+- **Wobble** (`wobble/`) — a googly-eyed character for kids on an M5Stack AtomS3R: spring-loaded pupils that follow gravity, 30 daft lines on a tap, a tickle and heart eyes on a hold, a cross face for too many pokes, dizzy and sick moods for shaking, upside-down, face-down and flat-on-its-back reactions, idle sneezes, yawns and trumps, and snoring after 45 s.
+- **Sweet Catch** — a double tap starts a tilt game: catch sweets, dodge broccoli, three lives, a high score kept in NVS.
+- **Battery sleep** — 80 MHz and a dimmed backlight; after 3 minutes untouched the screen goes off and the chip light-sleeps until the screen is pressed. Being upside down or face down stops counting as use after 10 s, so a board left that way still sleeps.
+- **Alive** — its own gaze (glances, and looks back at you; tilting rolls the eyes, which settle back), breathing, double blinks, pupils that widen with happiness, eyelids that droop before it dozes, and a happiness that builds with taps, tickles and games and falls with pokes and sickness, shown in its smile and what it says. New moods: startled by a knock, hiccups, humming, bored, grumpy.
+- **Shaking** — the face rides a jelly spring and the pupils rattle with every shove; graded reactions set from a recording (still 0.05, handled 0.2-0.9, shaken 1.5-2, hard 3): a giggle when jiggled, sweat and wide eyes when shaken, dizzy then woozy when shaken hard, "phew" on settling. Spinning (about z on a table, y in a hand) sends the pupils round, then it staggers.
+- **Battery gauge** — with an Atomic Battery Base: the charge in the corner (from the voltage on G8), a delighted "ooh, electricity!" when plugged in, "feed me electricity!" below 15 %, an earlier nap below 5 %, the percentage on the snoring screen.
+
+### Files changed
+- **`wobble.ino`** — moods, input, sensing, sleep
+- **`life.h`** — gaze, breathing, blinks, pupils, happiness, drowsiness
+- **`motion.h`** — shake level, the jelly spring, spin, settling
+- **`battery.h`** — the Atomic Battery Base: voltage, charge, plugged in, charging
+- **`face.h`** — eyes, mouths, brows, bubbles, text
+- **`game.h`** — Sweet Catch
+- **`lines.h`** — what it says
+- **`wobble-guide.pdf`** — a printable guide: how to play, every face, shake levels, battery
+- **`tools/shots.py`**, **`tools/guide.py`** — grab the faces off a `-DWOBBLE_SHOTS` build; build the guide
+
+---
+
 ## 2026-01-30 — v1.4.0
 
 ### Features

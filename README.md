@@ -30,6 +30,7 @@
 | [LED Tie](#led-tie) | ESP8266 (Wemos D1 Mini) | 70x WS2812B + OLED | Wearable, scrolling text, 14 modes |
 | [AI Camera](#ai-camera) | XIAO ESP32S3 Sense | - | On-device ML image classification |
 | [Carbon Intensity](#carbon-intensity-leds) | ESP8266 | 35x WS2812B | Queries UK Carbon Intensity API, colour-maps to LEDs |
+| [Wobble](#wobble) | M5Stack AtomS3R / AtomS3 | 0.85" LCD | A googly-eyed pet for kids: moods, tickles, a tilt game, battery sleep |
 
 ---
 
@@ -246,6 +247,55 @@ cd ai_camera/tools && python3 generate_model.py
 
 ---
 
+## Wobble
+
+> A googly-eyed little character for kids, on an M5Stack AtomS3R's 128x128 screen. Tilt it, tap it, tickle it, shake it.
+
+**Hardware:** M5Stack AtomS3R (or AtomS3) and, optionally, an Atomic Battery Base
+
+<details>
+<summary><strong>Features</strong></summary>
+
+- **Googly eyes** — the pupils roll towards gravity with a bit of spring, overshooting and bouncing off the edge
+- **Tap** — says one of 30 daft lines (add your own in `lines.h`)
+- **Tap twice** — *Sweet Catch*: tilt to catch falling sweets, dodge the broccoli; three lives, speeds up, high score kept in flash
+- **Tap lots** — goes red with steam: "STOP POKING ME!"
+- **Hold** — a tickle (giggling, shaking), then heart eyes
+- **Jiggle** — the face wobbles like a jelly, the pupils rattle, a wobbly grin and a giggle
+- **Shake** — wide eyes, puffed cheeks, sweat flying; harder and it goes dizzy, then woozy with its eyes out of step; three dizzy spells in a row and it turns green and feels sick; stop and it says "phew"
+- **Spin it** — flat on a table or twirled in a hand: its pupils go round with it, then it staggers
+- **Upside down / face down / flat on its back** — panics, complains it's dark, admires the ceiling
+- **Alive between the big moments** — glances about and back at you, breathes, blinks (sometimes twice); its happiness builds with play and fades when it's ignored or poked, and its smile, pupils and what it says follow; its eyelids droop before it dozes
+- **Left alone** — hums when content, gets hiccups, sneezes, yawns and trumps, asks to play when bored; a knock startles it ("woah!"); snores after 45 s
+
+</details>
+
+<details>
+<summary><strong>Battery</strong></summary>
+
+- Runs at 80 MHz with the backlight at about a third
+- After 3 minutes untouched (even upside down: it gives up fretting after 10 s) the screen and backlight go off and the chip light-sleeps until the screen is pressed. The button (G41) isn't an RTC pin, so deep sleep couldn't be woken by it
+- `-DWOBBLE_NAP_MS=20000` builds a version that naps after 20 s, for testing
+- `-DWOBBLE_SHOTS` adds a serial command that sends the screen back; `tools/shots.py` uses it to grab every face as a PNG
+- **Atomic Battery Base** — reads the cell on G8 (a 1 M / 1 M divider) and shows a gauge in the corner, estimating the charge from M5Stack's voltage curve. There's no fuel gauge or charge-status pin: charging means on a computer's USB, or the voltage climbing over a minute, so a wall charger shows after about a minute. Below 15 % it asks to be fed electricity; below 5 % it naps after 20 s; on a computer's USB it doesn't nap
+
+</details>
+
+<details>
+<summary><strong>Build</strong></summary>
+
+```bash
+cd wobble
+arduino-cli compile --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=8M,PSRAM=disabled" .
+arduino-cli upload  --fqbn "esp32:esp32:esp32s3:CDCOnBoot=cdc,FlashSize=8M,PSRAM=disabled" -p /dev/cu.usbmodem1101 .
+```
+
+Libraries: M5Unified, M5GFX.
+
+</details>
+
+---
+
 ## Getting Started
 
 ### Prerequisites
@@ -267,6 +317,7 @@ Install via the Arduino Library Manager or `arduino-cli lib install`:
 | [WebSockets](https://github.com/Links2004/arduinoWebSockets) | led_grid, led_panel |
 | [Adafruit SSD1306](https://github.com/adafruit/Adafruit_SSD1306) | led_tie |
 | [Adafruit GFX](https://github.com/adafruit/Adafruit-GFX-Library) | led_tie |
+| [M5Unified](https://github.com/m5stack/M5Unified) + [M5GFX](https://github.com/m5stack/M5GFX) | wobble |
 
 ### Initial Setup
 
