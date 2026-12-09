@@ -11,6 +11,7 @@
 ### Fixes
 
 - **Spark**: drives all 46 LEDs on the fitted strip; 42 left the last 4 dark.
+- **Spark**: falls back gracefully. It glows from the moment it is plugged in rather than waiting for WiFi. If the saved network is unreachable it glows warm white and keeps retrying, with the setup portal open, instead of an amber chase and a reboot every 3 minutes. A dropped connection no longer reboots it after 5 minutes, so it keeps the cached forecast, and a watchdog restart comes back without the neon strike.
 - **Spark**: boots again after growing past its app slot. The board default's 1.25MB OTA slots were nearly full from the start: the compiler's "Sketch uses" figure leaves out about 50KB of image padding, so v1.0's 96% was really 99.9%, and v1.1 didn't fit, so the bootloader rejected it and reset forever. A `spark/partitions.csv` now gives two 1.875MB OTA slots from the unused SPIFFS space (the core's min_spiffs layout), and `build.sh` checks the real image size against the slot and refuses to flash one that won't boot.
 
 ---

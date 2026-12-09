@@ -39,10 +39,11 @@
 #define AP_NAME         "Spark-Setup"
 #define AP_PASS         "sparkgrid"     // WiFiManager needs 8+ characters
 #define WIFI_CHECK_INTERVAL_MS  30000
-#define WIFI_MAX_FAILURES       10      // ~5 minutes, then reboot
+#define WIFI_MAX_FAILURES       10      // ~5 minutes, then restart the connection
 #define WDT_TIMEOUT_MS          20000   // a TLS fetch can take a few seconds
 #define WIFI_CONNECT_TIMEOUT_S  12      // must stay under WDT_TIMEOUT_MS
-#define PORTAL_TIMEOUT_SAVED_S  180     // network saved but unreachable: portal, then reboot
+#define UK_TZ "GMT0BST,M3.5.0/1,M10.5.0"
+#define PORTAL_TIMEOUT_SAVED_S  180     // network saved but unreachable: portal, then retry it
 
 // The OTA password is never in the source: build.sh writes it to the
 // gitignored secrets.h from SPARK_OTA_PASS.

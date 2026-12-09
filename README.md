@@ -232,7 +232,7 @@ cd ai_camera/tools && python3 generate_model.py
 - **Neon look**: the tube flickers on at boot like a real neon, shimmers, has a dark gap looping round it and a soft glint drifting round now and then, levels crossfade, and a hot spark runs round the bolt with each new reading.
 - **The Spark app**: `http://spark.local` opens on a live bolt, a glowing dot for each LED in the printed bolt's shape that show what the light is doing now (its colour, brightness, breathing and the spark running round), and shows the reading, a 24-hour forecast in the light's colours and the next green window, plus mode (Grid, Fixed colour, Off), pattern (Steady, Breathe, Flow, Flicker), brightness, quiet hours and postcode.
 - **Power cap**: every frame is scaled to 400mA, so any USB-C phone charger runs it.
-- **Reliability**: hardware watchdog, WiFi reconnect with a reboot after ~5 minutes offline, retry backoff on the API.
+- **Reliability**: it is a lamp first. It glows from the moment it is plugged in, before any WiFi; without WiFi or data it shows the cached forecast, then a warm white that breathes gently, and keeps retrying without rebooting. A watchdog restart comes back quietly, without the neon strike. Retry backoff on the API.
 
 </details>
 
@@ -303,7 +303,7 @@ SPARK_OTA_PASS=… ./build.sh --upload            # afterwards, over WiFi to spa
 
 `SPARK_OTA_PASS` is required: `build.sh` writes it to the gitignored `secrets.h`, and the build stops if it's missing.
 
-First boot shows an amber chase: join `Spark-Setup` (pass `sparkgrid`) and pick your WiFi. If the saved network can't be reached later (the router still booting after a power cut, say), the portal opens for 3 minutes and then the light reboots and tries again.
+First boot shows an amber chase: join `Spark-Setup` (pass `sparkgrid`) and pick your WiFi. If the saved network can't be reached later (the router still booting after a power cut, say), the light glows warm white anyway and the portal stays open in case the network has changed, trying the saved network again every 3 minutes.
 
 </details>
 
