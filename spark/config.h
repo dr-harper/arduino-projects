@@ -3,19 +3,19 @@
 
 #include <Arduino.h>
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.1.0"
 
 // ─── Hardware ───────────────────────────────────────────────────────────────
 // ESP32-C3 Super Mini on the lead of the spark desk light (hardware/,
 // spark_desk_light.py). The strip runs from one side of the bolt's bottom
 // point, round the whole outline, back to the other side.
 #define LED_PIN         4        // GPIO4 — not a strapping pin (2, 8, 9); 330R in series
-#define NUM_LEDS        42       // 5mm WS2812B-2020 at 60/m, about 70cm, counted on the fitted strip
+#define NUM_LEDS        46       // 5mm WS2812B-2020 at 60/m, about 77cm, counted on the fitted strip
 
 // ─── Power ──────────────────────────────────────────────────────────────────
 // Powered from the C3's USB-C through a 1N4001 (strip at ~4.3V). Each 2020
-// LED channel draws ~12mA at full; at 42 LEDs full-bright yellow would be
-// ~1.0A and white ~1.5A, so the renderer scales every frame down to this budget.
+// LED channel draws ~12mA at full; at 46 LEDs full-bright yellow would be
+// ~1.1A and white ~1.65A, so the renderer scales every frame down to this budget.
 #define MA_PER_CHANNEL  12
 #define MAX_STRIP_MA    400
 
@@ -39,10 +39,11 @@
 #define AP_NAME         "Spark-Setup"
 #define AP_PASS         "sparkgrid"     // WiFiManager needs 8+ characters
 #define WIFI_CHECK_INTERVAL_MS  30000
-#define WIFI_MAX_FAILURES       10      // ~5 minutes, then reboot
+#define WIFI_MAX_FAILURES       10      // ~5 minutes, then restart the connection
 #define WDT_TIMEOUT_MS          20000   // a TLS fetch can take a few seconds
 #define WIFI_CONNECT_TIMEOUT_S  12      // must stay under WDT_TIMEOUT_MS
-#define PORTAL_TIMEOUT_SAVED_S  180     // network saved but unreachable: portal, then reboot
+#define UK_TZ "GMT0BST,M3.5.0/1,M10.5.0"
+#define PORTAL_TIMEOUT_SAVED_S  180     // network saved but unreachable: portal, then retry it
 
 // The OTA password is never in the source: build.sh writes it to the
 // gitignored secrets.h from SPARK_OTA_PASS.
@@ -71,10 +72,20 @@ enum Mode : uint8_t {
     MODE_COUNT
 };
 
+// How the colour moves; all of them keep the colour itself.
+enum Pattern : uint8_t {
+    PATTERN_STEADY,
+    PATTERN_BREATHE,    // slow swell, 60-100%
+    PATTERN_FLOW,       // a soft wave travelling up from the bottom point
+    PATTERN_FLICKER,    // a neon tube's occasional stutter
+    PATTERN_COUNT
+};
+
 // ─── Runtime configuration (NVS) ────────────────────────────────────────────
 struct SparkConfig {
     uint8_t  brightness;        // 5-100 %
     Mode     mode;
+    Pattern  pattern;
     uint8_t  fixedR, fixedG, fixedB;
     bool     sparkOnUpdate;     // a spark runs round the bolt on each new reading
     bool     quietOn;

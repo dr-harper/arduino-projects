@@ -25,9 +25,60 @@ static unsigned long colStart = 0;
 static float lvlFrom = 0, lvlTo = 0;
 static unsigned long lvlStart = 0;
 static bool breathing = false;
+static uint8_t pattern = PATTERN_STEADY;
+static unsigned long flickerAt = 0;     // when the next flicker starts
+
+// Ambience, under every pattern: each LED drifts on its own slow rhythm, a
+// dark gap loops round the bolt, and now and then a soft glint drifts round.
+static float ambPhase[NUM_LEDS][2], ambRate[NUM_LEDS][2];
+static unsigned long glintAt = 0;          // when the next glint starts
+static const uint16_t GLINT_MS = 4200;
+static const uint16_t GAP_LAP_MS = 6000;      // the dark gap's lap, from LED 0 upwards
+static const float GAP_HALF = 3.5f;           // 7 LEDs fully dark wherever the gap's centre falls
+static const float GAP_FADE = 3.0f;           // then a 3-LED gradient back up to full on each side
+
+static void ambienceBegin() {
+    for (int i = 0; i < NUM_LEDS; i++) {
+        for (int k = 0; k < 2; k++) {
+            ambPhase[i][k] = (esp_random() % 6283) / 1000.0f;
+            ambRate[i][k] = TWO_PI / (k ? 3500.0f + esp_random() % 3000 : 6000.0f + esp_random() % 5000);   // periods in ms
+        }
+    }
+}
+
+// 1 ± ~15%, plus up to 14% where the glint is passing, and 0 in the gap
+static float ambience(int i, unsigned long now, float glintHead) {
+    float a = 1.0f + 0.15f * (0.6f * sinf(now * ambRate[i][0] + ambPhase[i][0]) + 0.4f * sinf(now * ambRate[i][1] + ambPhase[i][1]));
+    if (glintHead > -100) {
+        float d = fabsf(i - glintHead);
+        d = min(d, NUM_LEDS - d);
+        a += 0.14f * expf(-d * d / 18.0f);
+    }
+    const float gap = (float)(now % GAP_LAP_MS) / GAP_LAP_MS * NUM_LEDS;
+    float d = fabsf(i - gap);
+    d = min(d, NUM_LEDS - d);
+    if (d <= GAP_HALF) return 0.0f;
+    if (d < GAP_HALF + GAP_FADE) {
+        const float x = (d - GAP_HALF) / GAP_FADE;
+        a *= x * x * (3.0f - 2.0f * x);              // smoothstep, so the gradient has no hard corners
+    }
+    return a;
+}
+
+// Where the glint's centre is (in LEDs), or -1000 when none is running
+static float glintPosition(unsigned long now) {
+    if (glintAt == 0) glintAt = now + 6000 + esp_random() % 8000;
+    if ((long)(now - glintAt) < 0) return -1000;
+    const unsigned long dt = now - glintAt;
+    if (dt >= GLINT_MS) { glintAt = now + 10000 + esp_random() % 10000; return -1000; }
+    const float t = (float)dt / GLINT_MS;
+    const float fade = sinf(PI * t);                      // in and out gently
+    return fade > 0.05f ? t * NUM_LEDS : -1000;
+}
 static bool setupMode = false;
 static unsigned long strikeStart = 0;   // 0 = not striking
 static unsigned long sparkStart = 0;    // 0 = no spark running
+static uint32_t sparkCount = 0;
 
 static const uint16_t SPARK_MS = 1400;
 static const uint16_t STRIKE_MS = 900;
@@ -52,6 +103,7 @@ static float currentLevel(unsigned long now) {
 void neonBegin() {
     strip.begin();
     strip.setBrightness(255);   // brightness is applied per pixel, with the power cap
+    ambienceBegin();
     strip.clear();
     strip.show();
 }
@@ -74,12 +126,27 @@ void neonSetLevel(float level) {
 }
 
 void neonSetBreathing(bool on) { breathing = on; }
+void neonSetPattern(uint8_t p) { pattern = p < PATTERN_COUNT ? p : PATTERN_STEADY; }
 void neonStrike() { strikeStart = millis() | 1; }
-void neonSpark() { sparkStart = millis() | 1; }
+void neonSpark() { sparkStart = millis() | 1; sparkCount++; }
+
+NeonView neonView() {
+    return {(uint8_t)colTo[0], (uint8_t)colTo[1], (uint8_t)colTo[2], lvlTo, breathing, pattern, sparkCount};
+}
 void neonSetupMode(bool on) { setupMode = on; }
 
 // ─── Render ─────────────────────────────────────────────────────────────────
 // A tube starting: on, off, a stutter, then on for good. Times in ms.
+// A stutter like a tube on its way out: a couple of quick dips, every few seconds.
+static float flickerGain(unsigned long now) {
+    static const uint16_t FLICKER_MS = 260;
+    if (flickerAt == 0 || now - flickerAt > 20000) flickerAt = now + 2500 + esp_random() % 6000;
+    if ((long)(now - flickerAt) < 0) return 1.0f;
+    const unsigned long dt = now - flickerAt;
+    if (dt >= FLICKER_MS) { flickerAt = now + 2500 + esp_random() % 6000; return 1.0f; }
+    return (dt < 40 || (dt >= 110 && dt < 150)) ? 0.35f : 1.0f;
+}
+
 static float strikeGain(unsigned long dt) {
     static const uint16_t edges[] = {0, 60, 180, 230, 300, 420, 470, 560, STRIKE_MS};
     bool on = true;
@@ -111,14 +178,22 @@ void neonLoop() {
         float c[3];
         currentColour(now, c);
         float gain = currentLevel(now);
+        // stale data breathes whatever the pattern, so it reads as a warning
         if (breathing) gain *= 0.45f + 0.55f * (0.5f + 0.5f * cosf(now * (TWO_PI / 6000.0f)));
+        else if (pattern == PATTERN_BREATHE) gain *= 0.6f + 0.4f * (0.5f + 0.5f * cosf(now * (TWO_PI / 8000.0f)));
+        else if (pattern == PATTERN_FLICKER) gain *= flickerGain(now);
+        const bool flow = !breathing && pattern == PATTERN_FLOW;
+        const float glint = sparkStart ? -1000 : glintPosition(now);
         if (strikeStart) {
             const unsigned long dt = now - strikeStart;
             if (dt >= STRIKE_MS) strikeStart = 0;
             else gain *= strikeGain(dt);
         }
         for (int i = 0; i < NUM_LEDS; i++) {
-            for (int k = 0; k < 3; k++) pix[i][k] = c[k] * gain;
+            // the wave rises from the bottom point up both sides of the bolt
+            const float pos = min(i, NUM_LEDS - 1 - i) / (NUM_LEDS / 2.0f);
+            const float g = (flow ? gain * (0.7f + 0.3f * sinf(TWO_PI * (pos * 1.2f - now / 4000.0f))) : gain) * ambience(i, now, glint);
+            for (int k = 0; k < 3; k++) pix[i][k] = c[k] * g;
         }
         if (sparkStart && gain > 0.01f) {
             // runs from one side of the bottom point, up and round, back down

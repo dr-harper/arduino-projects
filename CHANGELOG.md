@@ -1,5 +1,21 @@
 # Changelog
 
+## 2026-12-09 — Spark v1.1.0
+
+### Features
+
+- **Spark** (`spark/`): the app opens on a live bolt, one dot per LED laid out in the printed bolt's own outline, showing what the light is doing now. It follows the light's colour and brightness (after Off and quiet hours), fades and breathes on the firmware's own timings, and plays the spark round the bolt when the light does. Settings changes show on it as soon as they save. The firmware reports this through a new `light` object in `/api/state` and a small `GET /api/light`, which the page polls every 2 seconds while it's open.
+- **Spark**: four patterns, chosen in the app and kept through a reboot, all keeping the grid's colour: Steady, Breathe (a slow 8-second swell, 60-100%), Flow (a soft wave rising from the bottom point up both sides) and Flicker (a neon tube's occasional stutter every few seconds). Stale data still breathes whatever the pattern, so it reads as a warning. The live bolt plays the pattern too.
+- **Spark**: ambience whenever the light is on, under every pattern: each LED drifts up to about 15% on its own slow rhythm, a dark gap of 7 LEDs, fading in over 3 LEDs either side, loops round the bolt from the bottom point every 6 seconds, and every 10 to 20 seconds a soft glint drifts round. The live bolt shows it too.
+
+### Fixes
+
+- **Spark**: drives all 46 LEDs on the fitted strip; 42 left the last 4 dark.
+- **Spark**: falls back gracefully. It glows from the moment it is plugged in rather than waiting for WiFi. If the saved network is unreachable it glows warm white and keeps retrying, with the setup portal open, instead of an amber chase and a reboot every 3 minutes. A dropped connection no longer reboots it after 5 minutes, so it keeps the cached forecast, and a watchdog restart comes back without the neon strike.
+- **Spark**: boots again after growing past its app slot. The board default's 1.25MB OTA slots were nearly full from the start: the compiler's "Sketch uses" figure leaves out about 50KB of image padding, so v1.0's 96% was really 99.9%, and v1.1 didn't fit, so the bootloader rejected it and reset forever. A `spark/partitions.csv` now gives two 1.875MB OTA slots from the unused SPIFFS space (the core's min_spiffs layout), and `build.sh` checks the real image size against the slot and refuses to flash one that won't boot.
+
+---
+
 ## 2026-12-09 — Spark v1.0.0
 
 ### Features

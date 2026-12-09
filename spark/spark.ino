@@ -10,7 +10,7 @@
  *
  * Hardware (printed parts and their FreeCAD source: hardware/):
  *   - ESP32-C3 Super Mini, powered by its own USB-C
- *   - 42x WS2812B-2020 (5mm strip, 60/m), data on GPIO4 through 330R
+ *   - 46x WS2812B-2020 (5mm strip, 60/m), data on GPIO4 through 330R
  *   - Strip + from the C3's 5V pin through a 1N4001; 470uF across the strip
  *
  * First boot:
@@ -25,6 +25,7 @@
  */
 
 #include <esp_task_wdt.h>
+#include <esp_system.h>
 #include "config.h"
 #include "persistence.h"
 #include "carbon.h"
@@ -61,6 +62,7 @@ static void applyState(bool newReading) {
         breathe = sparkConfig.mode == MODE_GRID && carbonStale();
     }
     neonSetColour(r, g, b);
+    neonSetPattern(sparkConfig.pattern);
     neonSetLevel(level);
     neonSetBreathing(breathe);
     if (newReading && sparkConfig.mode == MODE_GRID && sparkConfig.sparkOnUpdate && level > 0) neonSpark();
@@ -82,14 +84,24 @@ void setup() {
     esp_task_wdt_add(NULL);
 
     loadSparkConfig(sparkConfig);
+    setenv("TZ", UK_TZ, 1);
+    tzset();
     neonBegin();
+
+    // Glow straight away, before any WiFi: warm white, breathing gently until
+    // there's a reading. A light that restarted on its own comes back quietly;
+    // only a real power-on (or an update) strikes like a neon tube.
+    applyState(false);
+    const esp_reset_reason_t why = esp_reset_reason();
+    const bool crashed = why == ESP_RST_PANIC || why == ESP_RST_INT_WDT || why == ESP_RST_TASK_WDT
+                      || why == ESP_RST_WDT || why == ESP_RST_BROWNOUT;
+    Serial.printf("Reset reason %d%s\n", (int)why, crashed ? " (quiet start)" : "");
+    if (sparkConfig.mode != MODE_OFF && !crashed) neonStrike();
 
     setupWiFi();
     setupWebServer(sparkConfig, onSettingsChanged);
     carbonBegin(sparkConfig);
-
     applyState(false);
-    if (sparkConfig.mode != MODE_OFF) neonStrike();
     Serial.println(F("=== Spark ready: http://" MDNS_HOSTNAME ".local ==="));
 }
 
