@@ -2,6 +2,24 @@
 
 Newest first. Each entry is headed `## YYYY-MM-DD · <Project> <version>` (the version is left off where the firmware had none), then grouped under `### Features`, `### Fixes` and, for tidy-ups with no change in behaviour, `### Changes`. Bullets read `- **Name**: what changed.` A file-by-file list, where there is one, sits in a collapsed "Files changed" block at the end of the entry.
 
+## 2026-12-09 · Docs
+
+### Features
+
+- **README**: A tagline and intro that cover every project, a tighter "Projects at a Glance" table, and the same layout in each project's section (tagline, photo slot, hardware, code links, features, access).
+- **Wobble faces**: A montage of eight of Wobble's faces at the top of its section, taken from the printable guide.
+- **Image slots** (`docs/images/`): A naming and format convention for project photos, and a list of the shots still wanted. Each project's slot stays commented out until its photo exists, so nothing renders broken.
+
+### Fixes
+
+- **README**: LED Grid and LED Panel have 18 effects, not 17. The libraries table now lists who really uses each library (FastLED and TensorFlowLite_ESP32 were missing, and NeoPixel and WiFiManager aren't used by every project). Setup and OTA steps now say which projects they apply to.
+
+### Changes
+
+- **Changelog**: One format for every entry: dated headings naming the project, the same groups and bullet style, and file lists collapsed. No entry's meaning has changed.
+
+---
+
 ## 2026-11-15 · Wobble v1.0.0
 
 ### Features
