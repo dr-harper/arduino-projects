@@ -34,7 +34,8 @@ static float ambPhase[NUM_LEDS][2], ambRate[NUM_LEDS][2];
 static unsigned long glintAt = 0;          // when the next glint starts
 static const uint16_t GLINT_MS = 4200;
 static const uint16_t GAP_LAP_MS = 6000;      // the dark gap's lap, from LED 0 upwards
-static const float GAP_HALF = 2.5f;           // 5 LEDs fully dark wherever the gap's centre falls
+static const float GAP_HALF = 3.5f;           // 7 LEDs fully dark wherever the gap's centre falls
+static const float GAP_FADE = 3.0f;           // then a 3-LED gradient back up to full on each side
 
 static void ambienceBegin() {
     for (int i = 0; i < NUM_LEDS; i++) {
@@ -57,7 +58,10 @@ static float ambience(int i, unsigned long now, float glintHead) {
     float d = fabsf(i - gap);
     d = min(d, NUM_LEDS - d);
     if (d <= GAP_HALF) return 0.0f;
-    if (d < GAP_HALF + 1.0f) a *= d - GAP_HALF;      // a soft edge, one LED wide
+    if (d < GAP_HALF + GAP_FADE) {
+        const float x = (d - GAP_HALF) / GAP_FADE;
+        a *= x * x * (3.0f - 2.0f * x);              // smoothstep, so the gradient has no hard corners
+    }
     return a;
 }
 

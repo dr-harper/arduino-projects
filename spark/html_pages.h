@@ -321,10 +321,10 @@ input[type=text]{width:7.5em;text-transform:uppercase}
       var p = amb[i], a = 1 + 0.15 * (0.6 * Math.sin(t * p[2] + p[0]) + 0.4 * Math.sin(t * p[3] + p[1]));
       var N = dots.length;
       if (glint !== null) { var d = Math.abs(i - glint); d = Math.min(d, N - d); a += 0.14 * Math.exp(-d * d / 18); }
-      // the dark gap: 5 LEDs off with soft edges, a lap every 6s from LED 0 upwards
+      // the dark gap: 7 LEDs off with a 3-LED gradient each side, a lap every 6s from LED 0 upwards
       var gd = Math.abs(i - (t % 6000) / 6000 * N); gd = Math.min(gd, N - gd);
-      if (gd <= 2.5) return 0;
-      if (gd < 3.5) a *= gd - 2.5;
+      if (gd <= 3.5) return 0;
+      if (gd < 6.5) { var x = (gd - 3.5) / 3; a *= x * x * (3 - 2 * x); }
       return a;
     }
     function glintPosition(t) {
