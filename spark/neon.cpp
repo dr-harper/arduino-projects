@@ -33,7 +33,7 @@ static unsigned long flickerAt = 0;     // when the next flicker starts
 static float ambPhase[NUM_LEDS][2], ambRate[NUM_LEDS][2];
 static unsigned long glintAt = 0;          // when the next glint starts
 static const uint16_t GLINT_MS = 4200;
-static const uint16_t GAP_LAP_MS = 10000;     // the dark gap's lap, from LED 0 upwards
+static const uint16_t GAP_LAP_MS = 6000;      // the dark gap's lap, from LED 0 upwards
 static const float GAP_HALF = 2.5f;           // 5 LEDs fully dark wherever the gap's centre falls
 
 static void ambienceBegin() {
