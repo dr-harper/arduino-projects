@@ -299,6 +299,8 @@ cd spark
 SPARK_OTA_PASS=… ./build.sh --upload            # afterwards, over WiFi to spark.local
 ```
 
+`spark/partitions.csv` gives two 1.875MB OTA app slots (the board default's 1.25MB is too small). `build.sh` checks the real `.bin` size against the slot before flashing, because the compiler's "Sketch uses" figure reads about 50KB low and an image too big for its slot flashes fine and then never boots.
+
 `SPARK_OTA_PASS` is required: `build.sh` writes it to the gitignored `secrets.h`, and the build stops if it's missing.
 
 First boot shows an amber chase: join `Spark-Setup` (pass `sparkgrid`) and pick your WiFi. If the saved network can't be reached later (the router still booting after a power cut, say), the portal opens for 3 minutes and then the light reboots and tries again.
