@@ -6,7 +6,7 @@
 #define FW_VERSION "1.0.0"
 
 // ─── Hardware ───────────────────────────────────────────────────────────────
-// ESP32-C3 Super Mini in the base of the spark desk light (free_cad repo,
+// ESP32-C3 Super Mini on the lead of the spark desk light (hardware/,
 // spark_desk_light.py). The strip runs from one side of the bolt's bottom
 // point, round the whole outline, back to the other side.
 #define LED_PIN         4        // GPIO4 — not a strapping pin (2, 8, 9); 330R in series
