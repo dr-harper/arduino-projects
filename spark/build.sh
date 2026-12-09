@@ -12,7 +12,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-FQBN="esp32:esp32:nologo_esp32c3_super_mini"   # default partitions: 1.3MB app slots, OTA kept (Spark fills ~96%)
+FQBN="esp32:esp32:nologo_esp32c3_super_mini"   # partitions.csv here gives two 1.875MB OTA app slots
 BIN="build/esp32.esp32.nologo_esp32c3_super_mini/spark.ino.bin"
 DEFAULT_IP="${SPARK_IP:-spark.local}"
 OTA_PASS="${SPARK_OTA_PASS:-}"
@@ -35,8 +35,21 @@ if [[ "${1:-}" == "--upload" && -z "$OTA_PASS" ]]; then
     exit 1
 fi
 
+# The app slot's size, from partitions.csv (the core copies that file into the build)
+APP_MAX=$(( $(awk -F, '$1 ~ /^app0/ {gsub(/ /, "", $5); print $5}' partitions.csv) ))
+
 echo "==> Compiling..."
-arduino-cli compile --fqbn "$FQBN" . --export-binaries
+arduino-cli compile --fqbn "$FQBN" . --export-binaries --build-property "upload.maximum_size=$APP_MAX"
+
+# "Sketch uses N bytes" leaves out the image's segment padding, so it can read
+# ~50KB under the real .bin. A .bin bigger than the slot flashes fine and then
+# never boots (the bootloader rejects it and resets forever), so check the .bin.
+BIN_SIZE=$(stat -f%z "$BIN" 2>/dev/null || stat -c%s "$BIN")
+echo "==> Image $BIN_SIZE of $APP_MAX bytes ($(( BIN_SIZE * 100 / APP_MAX ))%)"
+if (( BIN_SIZE > APP_MAX )); then
+    echo "==> The image is bigger than the app slot: it would not boot. Not flashing." >&2
+    exit 1
+fi
 
 case "${1:-}" in
     --flash)

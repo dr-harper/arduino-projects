@@ -1,0 +1,11 @@
+# Spark's flash layout (4MB): the core's min_spiffs layout. Two 1.875MB OTA
+# app slots instead of the board default's 1.25MB, because Spark doesn't
+# use SPIFFS. NVS keeps its default offset, so saved settings survive.
+# build.sh reads app0's size from here to check the image fits.
+# Name,   Type, SubType, Offset,  Size, Flags
+nvs,      data, nvs,     0x9000,  0x5000,
+otadata,  data, ota,     0xe000,  0x2000,
+app0,     app,  ota_0,   0x10000, 0x1E0000,
+app1,     app,  ota_1,   0x1F0000,0x1E0000,
+spiffs,   data, spiffs,  0x3D0000,0x20000,
+coredump, data, coredump,0x3F0000,0x10000,
