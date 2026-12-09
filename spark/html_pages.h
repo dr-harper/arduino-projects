@@ -318,8 +318,13 @@ input[type=text]{width:7.5em;text-transform:uppercase}
     // ambience under every pattern, as in neon.cpp: a slow drift per LED and a passing glint
     function ambience(i, t, glint) {
       if (!amb[i]) amb[i] = [Math.random() * 6.283, Math.random() * 6.283, 2 * Math.PI / (6000 + Math.random() * 5000), 2 * Math.PI / (3500 + Math.random() * 3000)];
-      var p = amb[i], a = 1 + 0.07 * (0.6 * Math.sin(t * p[2] + p[0]) + 0.4 * Math.sin(t * p[3] + p[1]));
-      if (glint !== null) { var N = dots.length, d = Math.abs(i - glint); d = Math.min(d, N - d); a += 0.14 * Math.exp(-d * d / 18); }
+      var p = amb[i], a = 1 + 0.15 * (0.6 * Math.sin(t * p[2] + p[0]) + 0.4 * Math.sin(t * p[3] + p[1]));
+      var N = dots.length;
+      if (glint !== null) { var d = Math.abs(i - glint); d = Math.min(d, N - d); a += 0.14 * Math.exp(-d * d / 18); }
+      // the dark gap: 5 LEDs off with soft edges, a lap every 10s from LED 0 upwards
+      var gd = Math.abs(i - (t % 10000) / 10000 * N); gd = Math.min(gd, N - gd);
+      if (gd <= 2.5) return 0;
+      if (gd < 3.5) a *= gd - 2.5;
       return a;
     }
     function glintPosition(t) {

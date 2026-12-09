@@ -28,11 +28,13 @@ static bool breathing = false;
 static uint8_t pattern = PATTERN_STEADY;
 static unsigned long flickerAt = 0;     // when the next flicker starts
 
-// Ambience, under every pattern: each LED drifts a few per cent on its own
-// slow rhythm, and now and then a soft glint drifts round the whole bolt.
+// Ambience, under every pattern: each LED drifts on its own slow rhythm, a
+// dark gap loops round the bolt, and now and then a soft glint drifts round.
 static float ambPhase[NUM_LEDS][2], ambRate[NUM_LEDS][2];
 static unsigned long glintAt = 0;          // when the next glint starts
 static const uint16_t GLINT_MS = 4200;
+static const uint16_t GAP_LAP_MS = 10000;     // the dark gap's lap, from LED 0 upwards
+static const float GAP_HALF = 2.5f;           // 5 LEDs fully dark wherever the gap's centre falls
 
 static void ambienceBegin() {
     for (int i = 0; i < NUM_LEDS; i++) {
@@ -43,14 +45,19 @@ static void ambienceBegin() {
     }
 }
 
-// 1 ± ~7%, plus up to 14% where the glint is passing
+// 1 ± ~15%, plus up to 14% where the glint is passing, and 0 in the gap
 static float ambience(int i, unsigned long now, float glintHead) {
-    float a = 1.0f + 0.07f * (0.6f * sinf(now * ambRate[i][0] + ambPhase[i][0]) + 0.4f * sinf(now * ambRate[i][1] + ambPhase[i][1]));
+    float a = 1.0f + 0.15f * (0.6f * sinf(now * ambRate[i][0] + ambPhase[i][0]) + 0.4f * sinf(now * ambRate[i][1] + ambPhase[i][1]));
     if (glintHead > -100) {
         float d = fabsf(i - glintHead);
         d = min(d, NUM_LEDS - d);
         a += 0.14f * expf(-d * d / 18.0f);
     }
+    const float gap = (float)(now % GAP_LAP_MS) / GAP_LAP_MS * NUM_LEDS;
+    float d = fabsf(i - gap);
+    d = min(d, NUM_LEDS - d);
+    if (d <= GAP_HALF) return 0.0f;
+    if (d < GAP_HALF + 1.0f) a *= d - GAP_HALF;      // a soft edge, one LED wide
     return a;
 }
 
