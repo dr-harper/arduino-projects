@@ -2,6 +2,7 @@
 #include "html_pages_gz.h"
 #include "persistence.h"
 #include "carbon.h"
+#include "neon.h"
 #include <WebServer.h>
 #include <WiFi.h>
 #include <Update.h>
@@ -59,6 +60,24 @@ static String outwardCode(String pc) {
     return pc;
 }
 
+static void addLight(JsonDocument &doc) {
+    const NeonView v = neonView();
+    char rgb[8];
+    snprintf(rgb, sizeof(rgb), "#%02x%02x%02x", v.r, v.g, v.b);
+    JsonObject l = doc["light"].to<JsonObject>();
+    l["rgb"] = rgb;
+    l["level"] = roundf(v.level * 1000) / 1000;
+    l["breathing"] = v.breathing;
+    l["sparks"] = v.sparks;
+}
+
+// Polled every couple of seconds by the app's live bolt, so kept tiny.
+static void handleLight() {
+    JsonDocument doc;
+    addLight(doc);
+    sendJson(200, doc);
+}
+
 static void handleState() {
     JsonDocument doc;
     doc["fw"] = FW_VERSION;
@@ -69,6 +88,7 @@ static void handleState() {
     if (carbon.error[0]) doc["error"] = carbon.error;
     doc["rssi"] = WiFi.RSSI();
     doc["uptime"] = millis() / 1000;
+    addLight(doc);
 
     const Slot *cur = carbonCurrent();
     if (cur) {
@@ -205,6 +225,7 @@ void setupWebServer(SparkConfig &cfg, void (*onChange)()) {
 
     server.on("/", HTTP_GET, [] { sendGzPage(APP_PAGE_GZ, APP_PAGE_GZ_LEN); });
     server.on("/api/state", HTTP_GET, handleState);
+    server.on("/api/light", HTTP_GET, handleLight);
     server.on("/api/settings", HTTP_POST, handleSettings);
     server.on("/api/refresh", HTTP_POST, handleRefresh);
     server.on("/update", HTTP_POST, handleUpdateResult, handleUpdateUpload);

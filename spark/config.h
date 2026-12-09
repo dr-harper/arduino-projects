@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.1.0"
 
 // ─── Hardware ───────────────────────────────────────────────────────────────
 // ESP32-C3 Super Mini on the lead of the spark desk light (hardware/,

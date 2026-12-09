@@ -28,6 +28,7 @@ static bool breathing = false;
 static bool setupMode = false;
 static unsigned long strikeStart = 0;   // 0 = not striking
 static unsigned long sparkStart = 0;    // 0 = no spark running
+static uint32_t sparkCount = 0;
 
 static const uint16_t SPARK_MS = 1400;
 static const uint16_t STRIKE_MS = 900;
@@ -75,7 +76,11 @@ void neonSetLevel(float level) {
 
 void neonSetBreathing(bool on) { breathing = on; }
 void neonStrike() { strikeStart = millis() | 1; }
-void neonSpark() { sparkStart = millis() | 1; }
+void neonSpark() { sparkStart = millis() | 1; sparkCount++; }
+
+NeonView neonView() {
+    return {(uint8_t)colTo[0], (uint8_t)colTo[1], (uint8_t)colTo[2], lvlTo, breathing, sparkCount};
+}
 void neonSetupMode(bool on) { setupMode = on; }
 
 // ─── Render ─────────────────────────────────────────────────────────────────

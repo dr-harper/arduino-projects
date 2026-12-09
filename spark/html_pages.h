@@ -30,7 +30,10 @@ static const char APP_PAGE[] PROGMEM = R"rawliteral(<!doctype html>
 .brand{display:flex;gap:8px;align-items:center;font-weight:800;font-size:20px}
 .brand svg{width:14px;height:20px}
 .where{font:12px var(--mono);color:var(--ink-2);text-align:right}
-.now{display:grid;gap:2px;padding:8px 0 4px}
+.hero{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center;padding:4px 0}
+.bolt{display:block;width:108px;height:auto;overflow:visible}
+.now{display:grid;gap:2px}
+.now .pill{margin-top:12px}
 .big{font-size:76px;font-weight:800;line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .unit{font:12px var(--mono);color:var(--ink-2)}
 .pill{justify-self:start;font:700 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:5px 11px;border-radius:999px;color:var(--night);background:var(--glow);transition:background .6s}
@@ -64,12 +67,15 @@ input[type=text]{width:7.5em;text-transform:uppercase}
     <div class="where"><div id="region">Great Britain</div><div id="clock">--:--</div></div>
   </div>
 
-  <section class="now" aria-live="polite">
-    <span class="eyebrow">Right now</span>
-    <span class="big glow" id="g">--</span>
-    <span class="unit">gCO&#8322;/kWh</span>
+  <section class="hero">
+    <svg class="bolt" id="bolt" viewBox="-48 -210 108 264" role="img" aria-label="Live view of the light"></svg>
+    <div class="now" aria-live="polite">
+      <span class="eyebrow">Right now</span>
+      <span class="big glow" id="g">--</span>
+      <span class="unit">gCO&#8322;/kWh</span>
+      <span class="pill" id="pill">Waiting for data</span>
+    </div>
   </section>
-  <span class="pill" id="pill">Waiting for data</span>
   <p class="msg" id="msg" hidden></p>
 
   <div class="card">
@@ -141,6 +147,7 @@ input[type=text]{width:7.5em;text-transform:uppercase}
     $("updated").textContent = s.fetchedAt ? "updated " + fmt(s.fetchedAt) : "";
     $("fw").textContent = "Spark " + s.fw + " · " + s.rssi + " dBm";
 
+    if (s.light) bolt.set(s.light);
     drawChart(s);
     greenWindow(s);
     if (!Object.keys(pending).length) showSettings(st);
@@ -246,8 +253,107 @@ input[type=text]{width:7.5em;text-transform:uppercase}
     fetch("/api/refresh", { method: "POST" }).then(function () { setTimeout(load, 4000); });
   });
 
+  // ─── The live bolt ───────────────────────────────────────────────────────
+  // The same outline as the printed bolt (spark_desk_light.py), and the same
+  // fades, breathing and spark as the firmware's renderer (neon.cpp), so the
+  // page shows what the light is doing. The strip starts at the bottom point.
+  var bolt = (function () {
+    var ns = "http://www.w3.org/2000/svg", svg = $("bolt");
+    var CORNERS = [[-26, -40], [-4, 84], [-34, 84], [-4, 196], [40, 196], [16, 122], [46, 122]];
+    var N = 42, GAP = 12, COLOUR_FADE = 2500, LEVEL_FADE = 1500, SPARK_MS = 1400, STRIKE_MS = 900;
+    var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var pts = CORNERS.map(function (c) { return [c[0], -c[1]]; });
+    function el(name, attrs) {
+      var e = document.createElementNS(ns, name);
+      for (var k in attrs) e.setAttribute(k, attrs[k]);
+      return svg.appendChild(e);
+    }
+    var loop = pts.map(function (p) { return p.join(","); }).join(" ");
+    el("defs", {}).innerHTML = '<filter id="bloom" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>';
+    var halo = el("polygon", { points: loop, fill: "none", "stroke-width": 16, "stroke-linejoin": "round", filter: "url(#bloom)", opacity: 0 });
+    el("polygon", { points: loop, fill: "none", stroke: "#1a2030", "stroke-width": 14, "stroke-linejoin": "round" });
+    var tube = el("polygon", { points: loop, fill: "none", "stroke-width": 14, "stroke-linejoin": "round", opacity: 0 });
+
+    // LEDs evenly along the loop from just after the bottom point, round to just before it
+    var segs = [], total = 0;
+    for (var i = 0; i < pts.length; i++) {
+      var a = pts[i], b = pts[(i + 1) % pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      segs.push([a, b, total, len]);
+      total += len;
+    }
+    var dots = [];
+    for (var n = 0; n < N; n++) {
+      var d = GAP / 2 + (n + 0.5) * (total - GAP) / N, sg = segs[0];
+      for (var j = 0; j < segs.length; j++) if (d >= segs[j][2]) sg = segs[j];
+      var t = (d - sg[2]) / sg[3];
+      var x = sg[0][0] + (sg[1][0] - sg[0][0]) * t, y = sg[0][1] + (sg[1][1] - sg[0][1]) * t;
+      dots.push(el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 2.6, fill: "#262d3d" }));
+    }
+
+    function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+    function hex(h) { return [1, 3, 5].map(function (k) { return parseInt(h.substr(k, 2), 16); }); }
+    var col = { from: [255, 150, 90], to: [255, 150, 90], at: 0 };
+    var lvl = { from: 0, to: 0, at: 0 };
+    var breathing = false, sparks = null, sparkAt = 0, strikeAt = performance.now();
+    function now(o, ms, t) { var k = ease(Math.min(1, (t - o.at) / ms)); return o.from + (o.to - o.from) * k; }
+    function colourAt(t) {
+      var k = ease(Math.min(1, (t - col.at) / COLOUR_FADE));
+      return col.from.map(function (v, i) { return v + (col.to[i] - v) * k; });
+    }
+    function strikeGain(dt) {
+      var edges = [0, 60, 180, 230, 300, 420, 470, 560, STRIKE_MS], on = true;
+      for (var i = 1; i < edges.length; i++) { if (dt < edges[i]) return on ? 1 : 0.08; on = !on; }
+      return 1;
+    }
+
+    function frame(t) {
+      var c = colourAt(t), gain = now(lvl, LEVEL_FADE, t);
+      if (breathing && !still) gain *= 0.45 + 0.55 * (0.5 + 0.5 * Math.cos(t * 2 * Math.PI / 6000));
+      if (strikeAt && !still) { if (t - strikeAt >= STRIKE_MS) strikeAt = 0; else gain *= strikeGain(t - strikeAt); }
+      var head = null;
+      if (sparkAt) {
+        var p = (t - sparkAt) / SPARK_MS;
+        if (p >= 1 || gain <= 0.01) sparkAt = 0; else head = ease(p) * (N + 4) - 2;
+      }
+      for (var i = 0; i < N; i++) {
+        var px = c.map(function (v) { return v * gain; });
+        if (head !== null) {
+          var d = head - i;
+          if (d >= -1 && d <= 5) {
+            var k = d < 0 ? 1 + d : 1 - d / 5;
+            px = px.map(function (v, ch) { return v + (255 * 0.85 + c[ch] * 0.15 - v) * k; });
+          }
+        }
+        var lit = Math.max(px[0], px[1], px[2]) > 6;
+        dots[i].setAttribute("fill", lit ? "rgb(" + px.map(Math.round).join(",") + ")" : "#262d3d");
+      }
+      var rgb = "rgb(" + c.map(Math.round).join(",") + ")";
+      tube.setAttribute("stroke", rgb); tube.setAttribute("opacity", (gain * 0.28).toFixed(3));
+      halo.setAttribute("stroke", rgb); halo.setAttribute("opacity", (gain * 0.75).toFixed(3));
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    return {
+      set: function (l) {
+        var t = performance.now(), target = hex(l.rgb);
+        if (target.join() !== col.to.join()) { col.from = colourAt(t); col.to = target; col.at = t; }
+        if (Math.abs(l.level - lvl.to) > 0.001) { lvl.from = now(lvl, LEVEL_FADE, t); lvl.to = l.level; lvl.at = t; }
+        breathing = l.breathing;
+        if (sparks !== null && l.sparks > sparks && !still) sparkAt = t;
+        sparks = l.sparks;
+      }
+    };
+  })();
+
+  function pollLight() {
+    if (document.hidden) return;
+    fetch("/api/light").then(function (r) { return r.json(); }).then(bolt.set).catch(function () {});
+  }
+
   load();
   setInterval(load, 30000);
+  setInterval(pollLight, 2000);
 })();
 </script>
 </body></html>
