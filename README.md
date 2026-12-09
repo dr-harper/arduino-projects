@@ -29,6 +29,7 @@
 | [LED Panel](#led-panel) | ESP32-C3 Super Mini | 8x32 WS2812B (256) | Clock display, games, 17 effects |
 | [LED Tie](#led-tie) | ESP8266 (Wemos D1 Mini) | 70x WS2812B + OLED | Wearable, scrolling text, 14 modes |
 | [AI Camera](#ai-camera) | XIAO ESP32S3 Sense | - | On-device ML image classification |
+| [Spark](#spark) | ESP32-C3 Super Mini | 42x WS2812B-2020 | Neon bolt desk light, grid carbon colours, forecast app |
 | [Carbon Intensity](#carbon-intensity-leds) | ESP8266 | 35x WS2812B | Queries UK Carbon Intensity API, colour-maps to LEDs |
 
 ---
@@ -217,6 +218,62 @@ cd ai_camera/tools && python3 generate_model.py
 
 ---
 
+## Spark
+
+> A neon lightning-bolt desk light that glows with the carbon intensity of the GB grid: green when the wind and sun are doing the work, red on a still evening peak.
+
+**Hardware:** ESP32-C3 Super Mini + 42x WS2812B-2020 (5mm strip, 60/m), in a 3D-printed enclosure (free_cad repo, `spark_desk_light.py`)
+
+<details>
+<summary><strong>Features</strong></summary>
+
+- **Grid colours**: fetches NESO's 24-hour carbon intensity forecast every half hour, nationally or for a postcode district, and shows the current half hour's index: green, lime, yellow, orange, red. It keeps changing on schedule from the forecast if a fetch fails, and breathes slowly once the data is over 90 minutes old.
+- **Neon look**: the tube flickers on at boot like a real neon, levels crossfade, and a hot spark runs round the bolt with each new reading.
+- **The Spark app**: `http://spark.local` shows the reading, a 24-hour forecast in the light's colours and the next green window, plus mode (Grid, Fixed colour, Off), brightness, quiet hours and postcode.
+- **Power cap**: every frame is scaled to 400mA, so any USB-C phone charger runs it.
+- **Reliability**: hardware watchdog, WiFi reconnect with a reboot after ~5 minutes offline, retry backoff on the API.
+
+</details>
+
+<details>
+<summary><strong>Wiring</strong></summary>
+
+| From | To |
+|------|----|
+| C3 5V → 1N4001 | Strip + (about 4.3V, so 3.3V data reads cleanly) |
+| C3 GND | Strip − |
+| C3 GPIO4 → 330Ω | Strip DIN |
+| 470µF 10V | Across strip + and − at the board |
+
+The strip runs round the inside of the bolt's outer wall from one side of the bottom point to the other. It is fed from the start end only: leave the far end's +, − and DOUT unconnected. LED 0 is the start, where the wires enter, so the spark runs from there round the bolt.
+
+</details>
+
+<details>
+<summary><strong>Build and flash</strong></summary>
+
+```bash
+cd spark
+./build.sh --flash /dev/cu.usbmodem101          # first time, over USB
+SPARK_OTA_PASS=… ./build.sh --upload            # afterwards, over WiFi to spark.local
+```
+
+`SPARK_OTA_PASS` is required: `build.sh` writes it to the gitignored `secrets.h`, and the build stops if it's missing.
+
+First boot shows an amber chase: join `Spark-Setup` (pass `sparkgrid`) and pick your WiFi. If the saved network can't be reached later (the router still booting after a power cut, say), the portal opens for 3 minutes and then the light reboots and tries again.
+
+</details>
+
+<details>
+<summary><strong>Security</strong></summary>
+
+- **The app has no login.** Anyone on the home network can open `http://spark.local` and change the colour, brightness, quiet hours or postcode, like walking up to a lamp's switch. Nothing it controls is sensitive. Only firmware updates (`POST /update`) need the OTA password, sent in the `X-Spark-Password` header.
+- **The API certificate isn't pinned.** The HTTPS fetch to `api.carbonintensity.org.uk` uses `setInsecure()`: the data is public and read-only, and the only thing sent is a postcode district, so a pinned certificate would add nothing but a light that breaks whenever the API renews it. Someone able to intercept the home network could feed it a wrong colour, nothing more.
+
+</details>
+
+---
+
 ## Carbon Intensity LEDs
 
 > A WiFi-connected LED strip that visualises UK grid carbon intensity in real time — the first project in this collection and the one that kicked it all off.
@@ -263,7 +320,7 @@ Install via the Arduino Library Manager or `arduino-cli lib install`:
 | [Adafruit NeoPixel](https://github.com/adafruit/Adafruit_NeoPixel) | All projects |
 | [WiFiManager](https://github.com/tzapu/WiFiManager) (tzapu) | All projects |
 | [PubSubClient](https://github.com/knolleary/pubsubclient) | night_light, led_grid |
-| [ArduinoJson](https://github.com/bblanchon/ArduinoJson) | led_grid, led_panel, carbon_intensity |
+| [ArduinoJson](https://github.com/bblanchon/ArduinoJson) | led_grid, led_panel, carbon_intensity, spark |
 | [WebSockets](https://github.com/Links2004/arduinoWebSockets) | led_grid, led_panel |
 | [Adafruit SSD1306](https://github.com/adafruit/Adafruit_SSD1306) | led_tie |
 | [Adafruit GFX](https://github.com/adafruit/Adafruit-GFX-Library) | led_tie |
