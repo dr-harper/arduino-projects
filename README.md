@@ -29,6 +29,7 @@
 | [LED Panel](#led-panel) | ESP32-C3 Super Mini | 8x32 WS2812B (256) | Clock display, games, 17 effects |
 | [LED Tie](#led-tie) | ESP8266 (Wemos D1 Mini) | 70x WS2812B + OLED | Wearable, scrolling text, 14 modes |
 | [AI Camera](#ai-camera) | XIAO ESP32S3 Sense | - | On-device ML image classification |
+| [Spark](#spark) | ESP32-C3 Super Mini | 42x WS2812B-2020 | Neon bolt desk light, grid carbon colours, forecast app |
 | [Carbon Intensity](#carbon-intensity-leds) | ESP8266 | 35x WS2812B | Queries UK Carbon Intensity API, colour-maps to LEDs |
 | [Wobble](#wobble) | M5Stack AtomS3R / AtomS3 | 0.85" LCD | A googly-eyed pet for kids: moods, tickles, a tilt game, battery sleep |
 
@@ -218,6 +219,102 @@ cd ai_camera/tools && python3 generate_model.py
 
 ---
 
+## Spark
+
+> A neon lightning-bolt desk light that glows with the carbon intensity of the GB grid: green when the wind and sun are doing the work, red on a still evening peak.
+
+**Hardware:** ESP32-C3 Super Mini + 42x WS2812B-2020 (5mm strip, 60/m), in a 3D-printed bolt and stand (print files and FreeCAD source in [`spark/hardware/`](spark/hardware/))
+
+<details>
+<summary><strong>Features</strong></summary>
+
+- **Grid colours**: fetches NESO's 24-hour carbon intensity forecast every half hour, nationally or for a postcode district, and shows the current half hour's index: green, lime, yellow, orange, red. It keeps changing on schedule from the forecast if a fetch fails, and breathes slowly once the data is over 90 minutes old.
+- **Neon look**: the tube flickers on at boot like a real neon, levels crossfade, and a hot spark runs round the bolt with each new reading.
+- **The Spark app**: `http://spark.local` shows the reading, a 24-hour forecast in the light's colours and the next green window, plus mode (Grid, Fixed colour, Off), brightness, quiet hours and postcode.
+- **Power cap**: every frame is scaled to 400mA, so any USB-C phone charger runs it.
+- **Reliability**: hardware watchdog, WiFi reconnect with a reboot after ~5 minutes offline, retry backoff on the API.
+
+</details>
+
+<details>
+<summary><strong>Wiring</strong></summary>
+
+| From | To |
+|------|----|
+| C3 5V → 1N4001 | Strip + (about 4.3V, so 3.3V data reads cleanly) |
+| C3 GND | Strip − |
+| C3 GPIO4 → 330Ω | Strip DIN |
+| 470µF 10V | Across strip + and − at the board |
+
+The strip runs round the inside of the bolt's outer wall from one side of the bottom point to the other. It is fed from the start end only: leave the far end's +, − and DOUT unconnected. LED 0 is the start, where the wires enter, so the spark runs from there round the bolt.
+
+</details>
+
+<details>
+<summary><strong>Print it</strong></summary>
+
+Everything is in [`spark/hardware/`](spark/hardware/): an STL per part, a STEP and FreeCAD file of the whole light as assembled, and `spark_desk_light_P2S.3mf`, a Bambu Studio project laid out for a P2S (256mm bed) on three plates.
+
+| Part | Filament | How |
+|------|----------|-----|
+| Tube shell + diffuser | Yellow + white PLA | One two-colour print, front face down. The diffuser is the first mm, so it comes out bed-smooth |
+| Back frame + back diffuser | Yellow + white PLA | One two-colour print, outside face down |
+| Shoe (the stand) | Black ASA or PLA | Upright as it sits, no supports, 10% infill, about an hour |
+
+The bolt is about 33cm tall and each tube piece is turned ~35° to fill a 256mm bed. The strip sticks to the inside of the outer wall, all the way round from one side of the bottom point to the other; its wires leave through the hole in the point. The lead lies in the open groove at the back of the shoe, then the bolt drops in on top. Nothing clips: it wedges in the shoe's V, with a dab of glue on the lips if you want it fixed. It's light and tall, so a few coins or washers stuck under the plinth make it harder to knock over.
+
+</details>
+
+<details>
+<summary><strong>Make it yours</strong></summary>
+
+Fork the repo, then change what you need. The firmware settings are all in [`spark/config.h`](spark/config.h):
+
+- **`NUM_LEDS`**: count your strip once it's fitted. LED 0 is where the wires join; the spark runs from there.
+- **`LED_PIN`**: the GPIO your strip's data line is on. Avoid the C3's strapping pins 2, 8 and 9.
+- **`MAX_STRIP_MA`**: the strip's current cap. 400mA suits any phone charger; raise it only with a bigger supply.
+- **`DEFAULT_BRIGHTNESS`**, **`AP_NAME`**, **`AP_PASS`**, **`MDNS_HOSTNAME`**: first-boot brightness, the setup Wi-Fi's name and password, and the `.local` address.
+
+The level colours are `LEVEL_RGB` in [`spark/neon.cpp`](spark/neon.cpp). They're tuned for LEDs behind a white diffuser, not for a screen, so judge any change on the real light. The app is plain HTML and JavaScript in [`spark/html_pages.h`](spark/html_pages.h); `build.sh` gzips it into the firmware.
+
+To build it you need `arduino-cli` with the `esp32` core (3.0.7) and the Adafruit NeoPixel, WiFiManager and ArduinoJson libraries (see [Libraries](#libraries)). Pick your own `SPARK_OTA_PASS`; it never goes into git.
+
+The stand and bolt are generated by [`spark/hardware/spark_desk_light.py`](spark/hardware/spark_desk_light.py), with every dimension a named constant at the top: the bolt's outline (`BOLT`, `SCALE`), the tube's section, the shoe and plinth. Run it with FreeCAD's command line, and it rewrites the STLs, STEP and FreeCAD file beside it:
+
+```bash
+cd spark/hardware
+/Applications/FreeCAD.app/Contents/Resources/bin/freecadcmd spark_desk_light.py   # macOS; freecadcmd on Linux
+```
+
+It stops with an error if a change makes parts overlap, the bolt catch on its way out of the shoe, the shoe's lips cover the white diffuser, or the lead's groove close over. It also prints the angle the light tips at. The Bambu project isn't regenerated: re-import the STLs into your slicer after a change.
+
+</details>
+
+<details>
+<summary><strong>Build and flash</strong></summary>
+
+```bash
+cd spark
+./build.sh --flash /dev/cu.usbmodem101          # first time, over USB
+SPARK_OTA_PASS=… ./build.sh --upload            # afterwards, over WiFi to spark.local
+```
+
+`SPARK_OTA_PASS` is required: `build.sh` writes it to the gitignored `secrets.h`, and the build stops if it's missing.
+
+First boot shows an amber chase: join `Spark-Setup` (pass `sparkgrid`) and pick your WiFi. If the saved network can't be reached later (the router still booting after a power cut, say), the portal opens for 3 minutes and then the light reboots and tries again.
+
+</details>
+
+<details>
+<summary><strong>Security</strong></summary>
+
+- **The app has no login.** Anyone on the home network can open `http://spark.local` and change the colour, brightness, quiet hours or postcode, like walking up to a lamp's switch. Nothing it controls is sensitive. Only firmware updates (`POST /update`) need the OTA password, sent in the `X-Spark-Password` header.
+- **The API certificate isn't pinned.** The HTTPS fetch to `api.carbonintensity.org.uk` uses `setInsecure()`: the data is public and read-only, and the only thing sent is a postcode district, so a pinned certificate would add nothing but a light that breaks whenever the API renews it. Someone able to intercept the home network could feed it a wrong colour, nothing more.
+
+</details>
+
+---
+
 ## Carbon Intensity LEDs
 
 > A WiFi-connected LED strip that visualises UK grid carbon intensity in real time — the first project in this collection and the one that kicked it all off.
@@ -313,7 +410,7 @@ Install via the Arduino Library Manager or `arduino-cli lib install`:
 | [Adafruit NeoPixel](https://github.com/adafruit/Adafruit_NeoPixel) | All projects |
 | [WiFiManager](https://github.com/tzapu/WiFiManager) (tzapu) | All projects |
 | [PubSubClient](https://github.com/knolleary/pubsubclient) | night_light, led_grid |
-| [ArduinoJson](https://github.com/bblanchon/ArduinoJson) | led_grid, led_panel, carbon_intensity |
+| [ArduinoJson](https://github.com/bblanchon/ArduinoJson) | led_grid, led_panel, carbon_intensity, spark |
 | [WebSockets](https://github.com/Links2004/arduinoWebSockets) | led_grid, led_panel |
 | [Adafruit SSD1306](https://github.com/adafruit/Adafruit_SSD1306) | led_tie |
 | [Adafruit GFX](https://github.com/adafruit/Adafruit-GFX-Library) | led_tie |

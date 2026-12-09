@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-09 — Spark v1.0.0
+
+### Features
+
+- **Spark** (`spark/`): new project, a neon lightning-bolt desk light that shows the GB grid's carbon intensity. Fetches NESO's 24-hour forecast every half hour, nationally or by postcode district, and colours the bolt by the current half hour's index, with a neon strike at boot, crossfades between levels and a spark round the bolt on each new reading. Serves the Spark app at `http://spark.local`: the reading, a 24-hour forecast, the next green window, and mode, brightness, quiet hours and postcode settings. Drives 42 WS2812B-2020 LEDs on GPIO4 and caps the strip at 400mA so a phone charger runs it. Watchdog, WiFi reconnect, API retry backoff and password-protected OTA; WiFi connect waits stay inside the watchdog, and with a network saved but unreachable (a router still booting after a power cut) the setup portal gives up after 3 minutes and reboots to retry. The OTA password comes only from `SPARK_OTA_PASS`, and the build stops without it.
+- **Spark hardware** (`spark/hardware/`): the printed bolt and its stand, as STLs, a STEP, a FreeCAD file and a Bambu Studio P2S project, plus the parametric FreeCAD script that makes them. The README covers printing it and adapting a fork: the LED count and pin, the power cap, the colours and the model's dimensions.
+
+---
+
 ## 2026-11-15 — Wobble v1.0.0
 
 ### Features
