@@ -35,3 +35,7 @@ html_pages_gz.h
 
 # Spark OTA password (written by spark/build.sh)
 spark/secrets.h
+
+# FreeCAD backups and Python caches
+*.FCBak
+__pycache__/
