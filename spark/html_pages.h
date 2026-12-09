@@ -309,11 +309,25 @@ input[type=text]{width:7.5em;text-transform:uppercase}
     function hex(h) { return [1, 3, 5].map(function (k) { return parseInt(h.substr(k, 2), 16); }); }
     var col = { from: [255, 150, 90], to: [255, 150, 90], at: 0 };
     var lvl = { from: 0, to: 0, at: 0 };
-    var breathing = false, pattern = "steady", flickerAt = 0, sparks = null, sparkAt = 0, strikeAt = performance.now();
+    var breathing = false, pattern = "steady", flickerAt = 0, glintAt = 0, amb = [], sparks = null, sparkAt = 0, strikeAt = performance.now();
     function now(o, ms, t) { var k = ease(Math.min(1, (t - o.at) / ms)); return o.from + (o.to - o.from) * k; }
     function colourAt(t) {
       var k = ease(Math.min(1, (t - col.at) / COLOUR_FADE));
       return col.from.map(function (v, i) { return v + (col.to[i] - v) * k; });
+    }
+    // ambience under every pattern, as in neon.cpp: a slow drift per LED and a passing glint
+    function ambience(i, t, glint) {
+      if (!amb[i]) amb[i] = [Math.random() * 6.283, Math.random() * 6.283, 2 * Math.PI / (6000 + Math.random() * 5000), 2 * Math.PI / (3500 + Math.random() * 3000)];
+      var p = amb[i], a = 1 + 0.07 * (0.6 * Math.sin(t * p[2] + p[0]) + 0.4 * Math.sin(t * p[3] + p[1]));
+      if (glint !== null) { var N = dots.length, d = Math.abs(i - glint); d = Math.min(d, N - d); a += 0.14 * Math.exp(-d * d / 18); }
+      return a;
+    }
+    function glintPosition(t) {
+      if (!glintAt) glintAt = t + 6000 + Math.random() * 8000;
+      if (t < glintAt) return null;
+      var p = (t - glintAt) / 4200;
+      if (p >= 1) { glintAt = t + 10000 + Math.random() * 10000; return null; }
+      return Math.sin(Math.PI * p) > 0.05 ? p * dots.length : null;
     }
     function flickerGain(t) {
       if (!flickerAt) flickerAt = t + 2500 + Math.random() * 6000;
@@ -335,6 +349,7 @@ input[type=text]{width:7.5em;text-transform:uppercase}
       else if (pattern === "breathe") gain *= 0.6 + 0.4 * (0.5 + 0.5 * Math.cos(t * 2 * Math.PI / 8000));
       else if (pattern === "flicker") gain *= flickerGain(t);
       var flow = !breathing && !still && pattern === "flow";
+      var glint = still || sparkAt ? null : glintPosition(t);
       if (strikeAt && !still) { if (t - strikeAt >= STRIKE_MS) strikeAt = 0; else gain *= strikeGain(t - strikeAt); }
       var head = null;
       if (sparkAt) {
@@ -343,7 +358,7 @@ input[type=text]{width:7.5em;text-transform:uppercase}
       }
       for (var i = 0; i < N; i++) {
         var pos = Math.min(i, N - 1 - i) / (N / 2);
-        var g = flow ? gain * (0.7 + 0.3 * Math.sin(2 * Math.PI * (pos * 1.2 - t / 4000))) : gain;
+        var g = (flow ? gain * (0.7 + 0.3 * Math.sin(2 * Math.PI * (pos * 1.2 - t / 4000))) : gain) * (still ? 1 : ambience(i, t, glint));
         var px = c.map(function (v) { return v * g; });
         if (head !== null) {
           var d = head - i;
