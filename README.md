@@ -230,7 +230,7 @@ cd ai_camera/tools && python3 generate_model.py
 
 - **Grid colours**: fetches NESO's 24-hour carbon intensity forecast every half hour, nationally or for a postcode district, and shows the current half hour's index: green, lime, yellow, orange, red. It keeps changing on schedule from the forecast if a fetch fails, and breathes slowly once the data is over 90 minutes old.
 - **Neon look**: the tube flickers on at boot like a real neon, levels crossfade, and a hot spark runs round the bolt with each new reading.
-- **The Spark app**: `http://spark.local` shows the reading, a 24-hour forecast in the light's colours and the next green window, plus mode (Grid, Fixed colour, Off), brightness, quiet hours and postcode.
+- **The Spark app**: `http://spark.local` opens on a live bolt, 42 glowing dots in the printed bolt's shape that show what the light is doing now (its colour, brightness, breathing and the spark running round), and shows the reading, a 24-hour forecast in the light's colours and the next green window, plus mode (Grid, Fixed colour, Off), brightness, quiet hours and postcode.
 - **Power cap**: every frame is scaled to 400mA, so any USB-C phone charger runs it.
 - **Reliability**: hardware watchdog, WiFi reconnect with a reboot after ~5 minutes offline, retry backoff on the API.
 

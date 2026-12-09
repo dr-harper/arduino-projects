@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-09 — Spark v1.1.0
+
+### Features
+
+- **Spark** (`spark/`): the app opens on a live bolt, 42 dots laid out in the printed bolt's own outline, showing what the light is doing now. It follows the light's colour and brightness (after Off and quiet hours), fades and breathes on the firmware's own timings, and plays the spark round the bolt when the light does. Settings changes show on it as soon as they save. The firmware reports this through a new `light` object in `/api/state` and a small `GET /api/light`, which the page polls every 2 seconds while it's open.
+
+---
+
 ## 2026-12-09 — Spark v1.0.0
 
 ### Features
