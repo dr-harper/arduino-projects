@@ -61,6 +61,7 @@ static void applyState(bool newReading) {
         breathe = sparkConfig.mode == MODE_GRID && carbonStale();
     }
     neonSetColour(r, g, b);
+    neonSetPattern(sparkConfig.pattern);
     neonSetLevel(level);
     neonSetBreathing(breathe);
     if (newReading && sparkConfig.mode == MODE_GRID && sparkConfig.sparkOnUpdate && level > 0) neonSpark();

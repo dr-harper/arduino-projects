@@ -25,6 +25,8 @@ static unsigned long colStart = 0;
 static float lvlFrom = 0, lvlTo = 0;
 static unsigned long lvlStart = 0;
 static bool breathing = false;
+static uint8_t pattern = PATTERN_STEADY;
+static unsigned long flickerAt = 0;     // when the next flicker starts
 static bool setupMode = false;
 static unsigned long strikeStart = 0;   // 0 = not striking
 static unsigned long sparkStart = 0;    // 0 = no spark running
@@ -75,16 +77,27 @@ void neonSetLevel(float level) {
 }
 
 void neonSetBreathing(bool on) { breathing = on; }
+void neonSetPattern(uint8_t p) { pattern = p < PATTERN_COUNT ? p : PATTERN_STEADY; }
 void neonStrike() { strikeStart = millis() | 1; }
 void neonSpark() { sparkStart = millis() | 1; sparkCount++; }
 
 NeonView neonView() {
-    return {(uint8_t)colTo[0], (uint8_t)colTo[1], (uint8_t)colTo[2], lvlTo, breathing, sparkCount};
+    return {(uint8_t)colTo[0], (uint8_t)colTo[1], (uint8_t)colTo[2], lvlTo, breathing, pattern, sparkCount};
 }
 void neonSetupMode(bool on) { setupMode = on; }
 
 // ─── Render ─────────────────────────────────────────────────────────────────
 // A tube starting: on, off, a stutter, then on for good. Times in ms.
+// A stutter like a tube on its way out: a couple of quick dips, every few seconds.
+static float flickerGain(unsigned long now) {
+    static const uint16_t FLICKER_MS = 260;
+    if (flickerAt == 0 || now - flickerAt > 20000) flickerAt = now + 2500 + esp_random() % 6000;
+    if ((long)(now - flickerAt) < 0) return 1.0f;
+    const unsigned long dt = now - flickerAt;
+    if (dt >= FLICKER_MS) { flickerAt = now + 2500 + esp_random() % 6000; return 1.0f; }
+    return (dt < 40 || (dt >= 110 && dt < 150)) ? 0.35f : 1.0f;
+}
+
 static float strikeGain(unsigned long dt) {
     static const uint16_t edges[] = {0, 60, 180, 230, 300, 420, 470, 560, STRIKE_MS};
     bool on = true;
@@ -116,14 +129,21 @@ void neonLoop() {
         float c[3];
         currentColour(now, c);
         float gain = currentLevel(now);
+        // stale data breathes whatever the pattern, so it reads as a warning
         if (breathing) gain *= 0.45f + 0.55f * (0.5f + 0.5f * cosf(now * (TWO_PI / 6000.0f)));
+        else if (pattern == PATTERN_BREATHE) gain *= 0.6f + 0.4f * (0.5f + 0.5f * cosf(now * (TWO_PI / 8000.0f)));
+        else if (pattern == PATTERN_FLICKER) gain *= flickerGain(now);
+        const bool flow = !breathing && pattern == PATTERN_FLOW;
         if (strikeStart) {
             const unsigned long dt = now - strikeStart;
             if (dt >= STRIKE_MS) strikeStart = 0;
             else gain *= strikeGain(dt);
         }
         for (int i = 0; i < NUM_LEDS; i++) {
-            for (int k = 0; k < 3; k++) pix[i][k] = c[k] * gain;
+            // the wave rises from the bottom point up both sides of the bolt
+            const float pos = min(i, NUM_LEDS - 1 - i) / (NUM_LEDS / 2.0f);
+            const float g = flow ? gain * (0.7f + 0.3f * sinf(TWO_PI * (pos * 1.2f - now / 4000.0f))) : gain;
+            for (int k = 0; k < 3; k++) pix[i][k] = c[k] * g;
         }
         if (sparkStart && gain > 0.01f) {
             // runs from one side of the bottom point, up and round, back down

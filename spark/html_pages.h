@@ -44,6 +44,7 @@ svg.chart{display:block;width:100%;height:auto}
 .window{font-size:15px}
 .window b{font-family:var(--mono)}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--night);border-radius:12px;padding:3px}
+.seg.four{grid-template-columns:repeat(4,1fr)}
 .seg button{border:0;background:none;padding:9px 0;border-radius:9px;color:var(--ink-2);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--line);color:var(--ink)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:32px}
@@ -90,6 +91,12 @@ input[type=text]{width:7.5em;text-transform:uppercase}
       <button type="button" id="mode-grid" data-mode="grid">Grid</button>
       <button type="button" id="mode-fixed" data-mode="fixed">Fixed</button>
       <button type="button" id="mode-off" data-mode="off">Off</button>
+    </div>
+    <div class="seg four" role="group" aria-label="Pattern">
+      <button type="button" id="pattern-steady" data-pattern="steady">Steady</button>
+      <button type="button" id="pattern-breathe" data-pattern="breathe">Breathe</button>
+      <button type="button" id="pattern-flow" data-pattern="flow">Flow</button>
+      <button type="button" id="pattern-flicker" data-pattern="flicker">Flicker</button>
     </div>
     <div class="row" id="colour-row" hidden><label for="colour">Colour</label><input type="color" id="colour" value="#ffbe00"></div>
     <div class="row"><label for="brightness">Brightness</label><output id="brightness-val">70%</output></div>
@@ -198,6 +205,7 @@ input[type=text]{width:7.5em;text-transform:uppercase}
 
   function showSettings(st) {
     ["grid", "fixed", "off"].forEach(function (m) { $("mode-" + m).setAttribute("aria-pressed", st.mode === m); });
+    ["steady", "breathe", "flow", "flicker"].forEach(function (p) { $("pattern-" + p).setAttribute("aria-pressed", st.pattern === p); });
     $("colour-row").hidden = st.mode !== "fixed";
     $("colour").value = st.colour;
     $("brightness").value = st.brightness;
@@ -238,7 +246,9 @@ input[type=text]{width:7.5em;text-transform:uppercase}
   }
 
   document.querySelectorAll(".seg button").forEach(function (b) {
-    b.addEventListener("click", function () { save({ mode: b.dataset.mode }, true); });
+    b.addEventListener("click", function () {
+      save(b.dataset.mode ? { mode: b.dataset.mode } : { pattern: b.dataset.pattern }, true);
+    });
   });
   $("colour").addEventListener("input", function (e) { save({ colour: e.target.value }); });
   $("brightness").addEventListener("input", function (e) { $("brightness-val").textContent = e.target.value + "%"; save({ brightness: +e.target.value }); });
@@ -299,11 +309,18 @@ input[type=text]{width:7.5em;text-transform:uppercase}
     function hex(h) { return [1, 3, 5].map(function (k) { return parseInt(h.substr(k, 2), 16); }); }
     var col = { from: [255, 150, 90], to: [255, 150, 90], at: 0 };
     var lvl = { from: 0, to: 0, at: 0 };
-    var breathing = false, sparks = null, sparkAt = 0, strikeAt = performance.now();
+    var breathing = false, pattern = "steady", flickerAt = 0, sparks = null, sparkAt = 0, strikeAt = performance.now();
     function now(o, ms, t) { var k = ease(Math.min(1, (t - o.at) / ms)); return o.from + (o.to - o.from) * k; }
     function colourAt(t) {
       var k = ease(Math.min(1, (t - col.at) / COLOUR_FADE));
       return col.from.map(function (v, i) { return v + (col.to[i] - v) * k; });
+    }
+    function flickerGain(t) {
+      if (!flickerAt) flickerAt = t + 2500 + Math.random() * 6000;
+      if (t < flickerAt) return 1;
+      var dt = t - flickerAt;
+      if (dt >= 260) { flickerAt = t + 2500 + Math.random() * 6000; return 1; }
+      return dt < 40 || (dt >= 110 && dt < 150) ? 0.35 : 1;
     }
     function strikeGain(dt) {
       var edges = [0, 60, 180, 230, 300, 420, 470, 560, STRIKE_MS], on = true;
@@ -314,6 +331,10 @@ input[type=text]{width:7.5em;text-transform:uppercase}
     function frame(t) {
       var N = dots.length, c = colourAt(t), gain = now(lvl, LEVEL_FADE, t);
       if (breathing && !still) gain *= 0.45 + 0.55 * (0.5 + 0.5 * Math.cos(t * 2 * Math.PI / 6000));
+      else if (still) {}
+      else if (pattern === "breathe") gain *= 0.6 + 0.4 * (0.5 + 0.5 * Math.cos(t * 2 * Math.PI / 8000));
+      else if (pattern === "flicker") gain *= flickerGain(t);
+      var flow = !breathing && !still && pattern === "flow";
       if (strikeAt && !still) { if (t - strikeAt >= STRIKE_MS) strikeAt = 0; else gain *= strikeGain(t - strikeAt); }
       var head = null;
       if (sparkAt) {
@@ -321,7 +342,9 @@ input[type=text]{width:7.5em;text-transform:uppercase}
         if (p >= 1 || gain <= 0.01) sparkAt = 0; else head = ease(p) * (N + 4) - 2;
       }
       for (var i = 0; i < N; i++) {
-        var px = c.map(function (v) { return v * gain; });
+        var pos = Math.min(i, N - 1 - i) / (N / 2);
+        var g = flow ? gain * (0.7 + 0.3 * Math.sin(2 * Math.PI * (pos * 1.2 - t / 4000))) : gain;
+        var px = c.map(function (v) { return v * g; });
         if (head !== null) {
           var d = head - i;
           if (d >= -1 && d <= 5) {
@@ -346,6 +369,7 @@ input[type=text]{width:7.5em;text-transform:uppercase}
         if (target.join() !== col.to.join()) { col.from = colourAt(t); col.to = target; col.at = t; }
         if (Math.abs(l.level - lvl.to) > 0.001) { lvl.from = now(lvl, LEVEL_FADE, t); lvl.to = l.level; lvl.at = t; }
         breathing = l.breathing;
+        pattern = l.pattern || "steady";
         if (sparks !== null && l.sparks > sparks && !still) sparkAt = t;
         sparks = l.sparks;
       }

@@ -6,6 +6,7 @@
 void initDefaultConfig(SparkConfig &cfg) {
     cfg.brightness    = DEFAULT_BRIGHTNESS;
     cfg.mode          = MODE_GRID;
+    cfg.pattern       = PATTERN_STEADY;
     cfg.fixedR        = 255;
     cfg.fixedG        = 190;
     cfg.fixedB        = 0;
@@ -26,6 +27,8 @@ void loadSparkConfig(SparkConfig &cfg) {
     cfg.brightness    = constrain(p.getUChar("bright", cfg.brightness), 5, 100);
     cfg.mode          = (Mode)p.getUChar("mode", (uint8_t)cfg.mode);
     if (cfg.mode >= MODE_COUNT) cfg.mode = MODE_GRID;
+    cfg.pattern       = (Pattern)p.getUChar("pattern", (uint8_t)cfg.pattern);
+    if (cfg.pattern >= PATTERN_COUNT) cfg.pattern = PATTERN_STEADY;
     cfg.fixedR        = p.getUChar("fixR", cfg.fixedR);
     cfg.fixedG        = p.getUChar("fixG", cfg.fixedG);
     cfg.fixedB        = p.getUChar("fixB", cfg.fixedB);
@@ -47,6 +50,7 @@ void saveSparkConfig(const SparkConfig &cfg) {
 
     p.putUChar("bright", cfg.brightness);
     p.putUChar("mode", (uint8_t)cfg.mode);
+    p.putUChar("pattern", (uint8_t)cfg.pattern);
     p.putUChar("fixR", cfg.fixedR);
     p.putUChar("fixG", cfg.fixedG);
     p.putUChar("fixB", cfg.fixedB);

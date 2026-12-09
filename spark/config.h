@@ -71,10 +71,20 @@ enum Mode : uint8_t {
     MODE_COUNT
 };
 
+// How the colour moves; all of them keep the colour itself.
+enum Pattern : uint8_t {
+    PATTERN_STEADY,
+    PATTERN_BREATHE,    // slow swell, 60-100%
+    PATTERN_FLOW,       // a soft wave travelling up from the bottom point
+    PATTERN_FLICKER,    // a neon tube's occasional stutter
+    PATTERN_COUNT
+};
+
 // ─── Runtime configuration (NVS) ────────────────────────────────────────────
 struct SparkConfig {
     uint8_t  brightness;        // 5-100 %
     Mode     mode;
+    Pattern  pattern;
     uint8_t  fixedR, fixedG, fixedB;
     bool     sparkOnUpdate;     // a spark runs round the bolt on each new reading
     bool     quietOn;

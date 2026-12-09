@@ -60,6 +60,8 @@ static String outwardCode(String pc) {
     return pc;
 }
 
+static const char *const PATTERNS[] = {"steady", "breathe", "flow", "flicker"};
+
 static void addLight(JsonDocument &doc) {
     const NeonView v = neonView();
     char rgb[8];
@@ -68,6 +70,7 @@ static void addLight(JsonDocument &doc) {
     l["rgb"] = rgb;
     l["level"] = roundf(v.level * 1000) / 1000;
     l["breathing"] = v.breathing;
+    l["pattern"] = PATTERNS[v.pattern];
     l["sparks"] = v.sparks;
     l["leds"] = NUM_LEDS;
 }
@@ -111,6 +114,7 @@ static void handleState() {
     char colour[8];
     snprintf(colour, sizeof(colour), "#%02x%02x%02x", cfgPtr->fixedR, cfgPtr->fixedG, cfgPtr->fixedB);
     st["mode"] = MODES[cfgPtr->mode];
+    st["pattern"] = PATTERNS[cfgPtr->pattern];
     st["brightness"] = cfgPtr->brightness;
     st["colour"] = colour;
     st["sparkOnUpdate"] = cfgPtr->sparkOnUpdate;
@@ -136,6 +140,13 @@ static void handleSettings() {
         else if (m == "fixed") next.mode = MODE_FIXED;
         else if (m == "off") next.mode = MODE_OFF;
         else { sendError(400, "Mode must be grid, fixed or off."); return; }
+    }
+    if (in["pattern"].is<const char *>()) {
+        const String p = in["pattern"].as<String>();
+        int found = -1;
+        for (int i = 0; i < PATTERN_COUNT; i++) if (p == PATTERNS[i]) found = i;
+        if (found < 0) { sendError(400, "Pattern must be steady, breathe, flow or flicker."); return; }
+        next.pattern = (Pattern)found;
     }
     if (in["brightness"].is<int>()) next.brightness = constrain(in["brightness"].as<int>(), 5, 100);
     if (in["colour"].is<const char *>()) {
