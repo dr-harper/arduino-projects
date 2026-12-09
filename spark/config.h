@@ -10,12 +10,12 @@
 // spark_desk_light.py). The strip runs from one side of the bolt's bottom
 // point, round the whole outline, back to the other side.
 #define LED_PIN         4        // GPIO4 — not a strapping pin (2, 8, 9); 330R in series
-#define NUM_LEDS        42       // 5mm WS2812B-2020 at 60/m, about 70cm, counted on the fitted strip
+#define NUM_LEDS        46       // 5mm WS2812B-2020 at 60/m, about 77cm, counted on the fitted strip
 
 // ─── Power ──────────────────────────────────────────────────────────────────
 // Powered from the C3's USB-C through a 1N4001 (strip at ~4.3V). Each 2020
-// LED channel draws ~12mA at full; at 42 LEDs full-bright yellow would be
-// ~1.0A and white ~1.5A, so the renderer scales every frame down to this budget.
+// LED channel draws ~12mA at full; at 46 LEDs full-bright yellow would be
+// ~1.1A and white ~1.65A, so the renderer scales every frame down to this budget.
 #define MA_PER_CHANNEL  12
 #define MAX_STRIP_MA    400
 

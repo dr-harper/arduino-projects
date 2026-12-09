@@ -10,7 +10,7 @@
  *
  * Hardware (printed parts and their FreeCAD source: hardware/):
  *   - ESP32-C3 Super Mini, powered by its own USB-C
- *   - 42x WS2812B-2020 (5mm strip, 60/m), data on GPIO4 through 330R
+ *   - 46x WS2812B-2020 (5mm strip, 60/m), data on GPIO4 through 330R
  *   - Strip + from the C3's 5V pin through a 1N4001; 470uF across the strip
  *
  * First boot:

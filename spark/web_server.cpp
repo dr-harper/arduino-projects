@@ -69,6 +69,7 @@ static void addLight(JsonDocument &doc) {
     l["level"] = roundf(v.level * 1000) / 1000;
     l["breathing"] = v.breathing;
     l["sparks"] = v.sparks;
+    l["leds"] = NUM_LEDS;
 }
 
 // Polled every couple of seconds by the app's live bolt, so kept tiny.

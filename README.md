@@ -29,7 +29,7 @@
 | [LED Panel](#led-panel) | ESP32-C3 Super Mini | 8x32 WS2812B (256) | Clock display, games, 17 effects |
 | [LED Tie](#led-tie) | ESP8266 (Wemos D1 Mini) | 70x WS2812B + OLED | Wearable, scrolling text, 14 modes |
 | [AI Camera](#ai-camera) | XIAO ESP32S3 Sense | - | On-device ML image classification |
-| [Spark](#spark) | ESP32-C3 Super Mini | 42x WS2812B-2020 | Neon bolt desk light, grid carbon colours, forecast app |
+| [Spark](#spark) | ESP32-C3 Super Mini | 46x WS2812B-2020 | Neon bolt desk light, grid carbon colours, forecast app |
 | [Carbon Intensity](#carbon-intensity-leds) | ESP8266 | 35x WS2812B | Queries UK Carbon Intensity API, colour-maps to LEDs |
 | [Wobble](#wobble) | M5Stack AtomS3R / AtomS3 | 0.85" LCD | A googly-eyed pet for kids: moods, tickles, a tilt game, battery sleep |
 
@@ -223,14 +223,14 @@ cd ai_camera/tools && python3 generate_model.py
 
 > A neon lightning-bolt desk light that glows with the carbon intensity of the GB grid: green when the wind and sun are doing the work, red on a still evening peak.
 
-**Hardware:** ESP32-C3 Super Mini + 42x WS2812B-2020 (5mm strip, 60/m), in a 3D-printed bolt and stand (print files and FreeCAD source in [`spark/hardware/`](spark/hardware/))
+**Hardware:** ESP32-C3 Super Mini + 46x WS2812B-2020 (5mm strip, 60/m), in a 3D-printed bolt and stand (print files and FreeCAD source in [`spark/hardware/`](spark/hardware/))
 
 <details>
 <summary><strong>Features</strong></summary>
 
 - **Grid colours**: fetches NESO's 24-hour carbon intensity forecast every half hour, nationally or for a postcode district, and shows the current half hour's index: green, lime, yellow, orange, red. It keeps changing on schedule from the forecast if a fetch fails, and breathes slowly once the data is over 90 minutes old.
 - **Neon look**: the tube flickers on at boot like a real neon, levels crossfade, and a hot spark runs round the bolt with each new reading.
-- **The Spark app**: `http://spark.local` opens on a live bolt, 42 glowing dots in the printed bolt's shape that show what the light is doing now (its colour, brightness, breathing and the spark running round), and shows the reading, a 24-hour forecast in the light's colours and the next green window, plus mode (Grid, Fixed colour, Off), brightness, quiet hours and postcode.
+- **The Spark app**: `http://spark.local` opens on a live bolt, a glowing dot for each LED in the printed bolt's shape that show what the light is doing now (its colour, brightness, breathing and the spark running round), and shows the reading, a 24-hour forecast in the light's colours and the next green window, plus mode (Grid, Fixed colour, Off), brightness, quiet hours and postcode.
 - **Power cap**: every frame is scaled to 400mA, so any USB-C phone charger runs it.
 - **Reliability**: hardware watchdog, WiFi reconnect with a reboot after ~5 minutes offline, retry backoff on the API.
 

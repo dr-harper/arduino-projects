@@ -260,7 +260,7 @@ input[type=text]{width:7.5em;text-transform:uppercase}
   var bolt = (function () {
     var ns = "http://www.w3.org/2000/svg", svg = $("bolt");
     var CORNERS = [[-26, -40], [-4, 84], [-34, 84], [-4, 196], [40, 196], [16, 122], [46, 122]];
-    var N = 42, GAP = 12, COLOUR_FADE = 2500, LEVEL_FADE = 1500, SPARK_MS = 1400, STRIKE_MS = 900;
+    var GAP = 12, COLOUR_FADE = 2500, LEVEL_FADE = 1500, SPARK_MS = 1400, STRIKE_MS = 900;
     var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     var pts = CORNERS.map(function (c) { return [c[0], -c[1]]; });
     function el(name, attrs) {
@@ -281,13 +281,18 @@ input[type=text]{width:7.5em;text-transform:uppercase}
       segs.push([a, b, total, len]);
       total += len;
     }
+    // the light says how many LEDs it drives, so the dots always match the strip
     var dots = [];
-    for (var n = 0; n < N; n++) {
-      var d = GAP / 2 + (n + 0.5) * (total - GAP) / N, sg = segs[0];
-      for (var j = 0; j < segs.length; j++) if (d >= segs[j][2]) sg = segs[j];
-      var t = (d - sg[2]) / sg[3];
-      var x = sg[0][0] + (sg[1][0] - sg[0][0]) * t, y = sg[0][1] + (sg[1][1] - sg[0][1]) * t;
-      dots.push(el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 2.6, fill: "#262d3d" }));
+    function build(N) {
+      dots.forEach(function (c) { svg.removeChild(c); });
+      dots = [];
+      for (var n = 0; n < N; n++) {
+        var d = GAP / 2 + (n + 0.5) * (total - GAP) / N, sg = segs[0];
+        for (var j = 0; j < segs.length; j++) if (d >= segs[j][2]) sg = segs[j];
+        var t = (d - sg[2]) / sg[3];
+        var x = sg[0][0] + (sg[1][0] - sg[0][0]) * t, y = sg[0][1] + (sg[1][1] - sg[0][1]) * t;
+        dots.push(el("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 2.4, fill: "#262d3d" }));
+      }
     }
 
     function ease(t) { return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
@@ -307,7 +312,7 @@ input[type=text]{width:7.5em;text-transform:uppercase}
     }
 
     function frame(t) {
-      var c = colourAt(t), gain = now(lvl, LEVEL_FADE, t);
+      var N = dots.length, c = colourAt(t), gain = now(lvl, LEVEL_FADE, t);
       if (breathing && !still) gain *= 0.45 + 0.55 * (0.5 + 0.5 * Math.cos(t * 2 * Math.PI / 6000));
       if (strikeAt && !still) { if (t - strikeAt >= STRIKE_MS) strikeAt = 0; else gain *= strikeGain(t - strikeAt); }
       var head = null;
@@ -336,6 +341,7 @@ input[type=text]{width:7.5em;text-transform:uppercase}
 
     return {
       set: function (l) {
+        if (l.leds && l.leds !== dots.length) build(l.leds);
         var t = performance.now(), target = hex(l.rgb);
         if (target.join() !== col.to.join()) { col.from = colourAt(t); col.to = target; col.at = t; }
         if (Math.abs(l.level - lvl.to) > 0.001) { lvl.from = now(lvl, LEVEL_FADE, t); lvl.to = l.level; lvl.at = t; }
