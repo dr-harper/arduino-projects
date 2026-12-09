@@ -15,8 +15,11 @@ void setupWiFi() {
     wm.setSaveConnectTimeout(WIFI_CONNECT_TIMEOUT_S);
     // With a network saved, a failed connect is usually the router still
     // booting after a power cut, so give up on the portal and reboot to try
-    // again. Without one, wait as long as it takes.
+    // again. Without one, wait as long as it takes. Wi-Fi must be started
+    // before asking: otherwise the saved-SSID read fails and returns garbage.
+    WiFi.mode(WIFI_STA);
     const bool saved = wm.getWiFiIsSaved();
+    Serial.printf("WiFi: network %s\n", saved ? "saved" : "not saved yet");
     wm.setConfigPortalTimeout(saved ? PORTAL_TIMEOUT_SAVED_S : 0);
     wm.setDarkMode(true);
     wm.setTitle("Spark");
